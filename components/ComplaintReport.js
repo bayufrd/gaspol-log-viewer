@@ -95,6 +95,7 @@ const MetaBadge = ({ children, tone = 'default' }) => {
 
 const ComplaintReport = ({
     complaints = [],
+    outlets = [],
     loading,
     loadingMore = false,
     loadMoreError = '',
@@ -113,6 +114,92 @@ const ComplaintReport = ({
     const [hideUntitled, setHideUntitled] = useState(Boolean(filters.excludeUntitled));
     const [search, setSearch] = useState(filters.search || '');
     const [showCount, setShowCount] = useState(0);
+
+    // Remote Log Pull state
+    const [selectedPullOutletId, setSelectedPullOutletId] = useState('');
+    const [pullReason, setPullReason] = useState('Remote diagnostic pull (Cek bug / miss harga)');
+    const [pullRequests, setPullRequests] = useState([]);
+    const [pullSubmitting, setPullSubmitting] = useState(false);
+    const [pullStatusMsg, setPullStatusMsg] = useState('');
+
+    const outletOptions = React.useMemo(() => {
+        const map = new Map();
+        (outlets || []).forEach((item) => {
+            if (item && item.outlet_id) {
+                map.set(String(item.outlet_id), item.outlet_name || `Outlet ${item.outlet_id}`);
+            }
+        });
+        for (let id = 1; id <= 18; id++) {
+            const key = String(id);
+            if (!map.has(key)) {
+                map.set(key, `Outlet ${id}`);
+            }
+        }
+        return Array.from(map.entries())
+            .map(([id, name]) => ({ outlet_id: Number(id), outlet_name: name }))
+            .sort((a, b) => a.outlet_id - b.outlet_id);
+    }, [outlets]);
+
+    const fetchPullRequests = React.useCallback(async () => {
+        try {
+            const baseUri = process.env.NEXT_PUBLIC_API_URL;
+            if (!baseUri) return;
+            const res = await fetch(`${baseUri}/complaint/pull-request`, { cache: 'no-store' });
+            if (!res.ok) return;
+            const json = await res.json();
+            if (Array.isArray(json.data)) {
+                setPullRequests(json.data);
+            }
+        } catch (err) {
+            console.warn('Failed to fetch remote pull requests:', err);
+        }
+    }, []);
+
+    React.useEffect(() => {
+        fetchPullRequests();
+    }, [fetchPullRequests]);
+
+    const handleTriggerRemotePull = async () => {
+        if (!selectedPullOutletId) {
+            setPullStatusMsg('Pilih outlet terlebih dahulu.');
+            return;
+        }
+        setPullSubmitting(true);
+        setPullStatusMsg('');
+        try {
+            const baseUri = process.env.NEXT_PUBLIC_API_URL;
+            const selectedOutlet = outletOptions.find((o) => String(o.outlet_id) === String(selectedPullOutletId));
+            const res = await fetch(`${baseUri}/complaint/pull-request`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    outlet_id: Number(selectedPullOutletId),
+                    outlet_name: selectedOutlet?.outlet_name || `Outlet ${selectedPullOutletId}`,
+                    reason: pullReason || 'Remote diagnostic pull',
+                    requested_by: 'IT_LogViewer',
+                }),
+            });
+            if (!res.ok) throw new Error(`HTTP ${res.status}`);
+            setPullStatusMsg(`Trigger berhasil! Outlet ${selectedOutlet?.outlet_name || selectedPullOutletId} akan otomatis mengirim log saat sync / buka aplikasi.`);
+            await fetchPullRequests();
+        } catch (err) {
+            setPullStatusMsg(`Gagal mengirim trigger: ${err.message}`);
+        } finally {
+            setPullSubmitting(false);
+        }
+    };
+
+    const handleCancelRemotePull = async (outletId) => {
+        try {
+            const baseUri = process.env.NEXT_PUBLIC_API_URL;
+            await fetch(`${baseUri}/complaint/pull-request/${encodeURIComponent(outletId)}`, {
+                method: 'DELETE',
+            });
+            await fetchPullRequests();
+        } catch (err) {
+            console.warn('Failed to cancel remote pull:', err);
+        }
+    };
 
     const toggleExpanded = (key) => {
         setExpandedMap((prev) => ({ ...prev, [key]: !prev[key] }));
@@ -200,10 +287,122 @@ const ComplaintReport = ({
                     }}>
                         {hideUntitled ? 'Show all' : 'Hide untitled'}
                     </button>
-                    <button className="btn btn-outline-light btn-sm" onClick={() => onRefetch && onRefetch()}>
+                    <button className="btn btn-outline-light btn-sm" onClick={() => {
+                        fetchPullRequests();
+                        onRefetch && onRefetch();
+                    }}>
                         Fetch again
                     </button>
                 </div>
+            </div>
+
+            <div
+                className="surface-card"
+                style={{
+                    borderRadius: 20,
+                    padding: 16,
+                    border: '1px solid rgba(56, 189, 248, 0.24)',
+                    background: 'rgba(15, 23, 42, 0.78)',
+                }}
+            >
+                <div className="d-flex justify-content-between align-items-center flex-wrap mb-2" style={{ gap: 10 }}>
+                    <div>
+                        <div style={{ fontSize: 13, fontWeight: 700, color: '#38bdf8' }}>
+                            <i className="bi bi-cloud-arrow-down-fill me-2"></i>
+                            Remote Pull Log Outlet (Tanpa Tunggu Kasir Klik Complaint)
+                        </div>
+                        <div style={{ fontSize: 12, color: '#94a3b8', marginTop: 2 }}>
+                            Pilih outlet yang ingin ditarik file log &amp; cash reconciliation-nya. Aplikasi kasir akan otomatis mengunggah 1x pada siklus sync (`timer1`) atau saat aplikasi dibuka.
+                        </div>
+                    </div>
+                    <button className="btn btn-outline-info btn-sm" onClick={fetchPullRequests} type="button">
+                        <i className="bi bi-arrow-clockwise me-1"></i>
+                        Cek Status Antrean
+                    </button>
+                </div>
+
+                <div className="d-flex flex-wrap align-items-center mt-2" style={{ gap: 10 }}>
+                    <select
+                        className="form-select form-select-sm"
+                        style={{ width: 240, background: '#0f172a', color: '#f8fafc', borderColor: 'rgba(148, 163, 184, 0.28)' }}
+                        value={selectedPullOutletId}
+                        onChange={(e) => setSelectedPullOutletId(e.target.value)}
+                    >
+                        <option value="">-- Pilih Outlet --</option>
+                        {outletOptions.map((o) => (
+                            <option key={o.outlet_id} value={o.outlet_id}>
+                                ID {o.outlet_id} · {o.outlet_name}
+                            </option>
+                        ))}
+                    </select>
+                    <input
+                        className="form-control form-control-sm"
+                        style={{ flex: 1, minWidth: 220, background: '#0f172a', color: '#f8fafc', borderColor: 'rgba(148, 163, 184, 0.28)' }}
+                        value={pullReason}
+                        onChange={(e) => setPullReason(e.target.value)}
+                        placeholder="Catatan trigger (misal: Cek miss harga / selisih kas)"
+                    />
+                    <button
+                        type="button"
+                        className="btn btn-info btn-sm"
+                        style={{ fontWeight: 700, color: '#082f49' }}
+                        disabled={pullSubmitting || !selectedPullOutletId}
+                        onClick={handleTriggerRemotePull}
+                    >
+                        {pullSubmitting ? 'Menjadwalkan...' : 'Tarik Log Outlet'}
+                    </button>
+                </div>
+
+                {pullStatusMsg && (
+                    <div style={{ marginTop: 10, fontSize: 12, color: '#7dd3fc' }}>
+                        {pullStatusMsg}
+                    </div>
+                )}
+
+                {pullRequests.length > 0 && (
+                    <div style={{ marginTop: 12, display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+                        {pullRequests.map((reqItem) => {
+                            const isPending = reqItem.status === 'pending';
+                            return (
+                                <div
+                                    key={reqItem.outlet_id}
+                                    style={{
+                                        display: 'inline-flex',
+                                        alignItems: 'center',
+                                        gap: 8,
+                                        padding: '6px 12px',
+                                        borderRadius: 999,
+                                        fontSize: 11,
+                                        background: isPending ? 'rgba(245, 158, 11, 0.14)' : 'rgba(34, 197, 94, 0.14)',
+                                        border: `1px solid ${isPending ? 'rgba(245, 158, 11, 0.35)' : 'rgba(34, 197, 94, 0.35)'}`,
+                                        color: isPending ? '#fde68a' : '#86efac',
+                                    }}
+                                >
+                                    <span>
+                                        <strong>ID {reqItem.outlet_id} ({reqItem.outlet_name})</strong>:{' '}
+                                        {isPending ? '⏳ Menunggu Sync Outlet' : `✅ Terkirim (${reqItem.fulfilled_at ? new Date(reqItem.fulfilled_at).toLocaleTimeString() : 'Done'})`}
+                                    </span>
+                                    <button
+                                        type="button"
+                                        onClick={() => handleCancelRemotePull(reqItem.outlet_id)}
+                                        style={{
+                                            background: 'transparent',
+                                            border: 'none',
+                                            color: '#cbd5e1',
+                                            padding: 0,
+                                            marginLeft: 4,
+                                            cursor: 'pointer',
+                                            fontSize: 12,
+                                        }}
+                                        title="Hapus dari daftar"
+                                    >
+                                        ✕
+                                    </button>
+                                </div>
+                            );
+                        })}
+                    </div>
+                )}
             </div>
 
             {!loading && !progress?.error && filtered.length === 0 && (

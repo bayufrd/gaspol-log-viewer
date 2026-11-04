@@ -1004,6 +1004,7 @@ const Home = ({ logFiles, pm2Logs, windowsLogs }) => {
                                                 return (
                                                     <C
                                                         complaints={complaintsData}
+                                                        outlets={summaryData}
                                                         loading={complaintLoading}
                                                         onRefetch={() => fetchPaginatedComplaints()}
                                                         progress={complaintProgress}
