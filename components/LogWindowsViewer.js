@@ -1,18 +1,34 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import LogEntry from './LogWindowsEntry';
 
-const LogWindowsViewer = ({ windowsLogsData = [], loading, loadingMore = false, hasMore = false, paginationSupported = true, onLoadMore, loadMoreError = '', onRetryLoadMore, visibleFields, onlyUpdateConfirm = false, error = '' }) => {
-    const [searchTerm, setSearchTerm] = useState('');
+const SEARCH_DEBOUNCE_MS = 350;
+
+const LogWindowsViewer = ({ windowsLogsData = [], loading, loadingMore = false, hasMore = false, paginationSupported = true, onLoadMore, loadMoreError = '', onRetryLoadMore, visibleFields, onlyUpdateConfirm = false, error = '', searchTerm: controlledSearchTerm = '', onSearchChange }) => {
+    const [searchTerm, setSearchTerm] = useState(controlledSearchTerm);
     const [filteredLogs, setFilteredLogs] = useState([]);
     const [updateConfirmData, setUpdateConfirmData] = useState([]);
     const [remoteVersion, setRemoteVersion] = useState(null);
     const logContainerRef = useRef(null);
 
     useEffect(() => {
-        const filtered = windowsLogsData.filter((log) => {
-            const logMessage = `${log.id} ${new Date(log.created_at).toLocaleString()} ${log.outlet_id} ${log.exception} ${log.source} ${log.additional_info} ${log.log_level} ${log.log_code} ${log.outlet_name} ${log.message}`;
-            return logMessage.toLowerCase().includes(searchTerm.toLowerCase());
-        });
+        setSearchTerm(controlledSearchTerm);
+    }, [controlledSearchTerm]);
+
+    useEffect(() => {
+        if (!onSearchChange || searchTerm === controlledSearchTerm) return undefined;
+        const timer = window.setTimeout(() => {
+            onSearchChange(searchTerm);
+        }, SEARCH_DEBOUNCE_MS);
+        return () => window.clearTimeout(timer);
+    }, [searchTerm, controlledSearchTerm, onSearchChange]);
+
+    useEffect(() => {
+        const filtered = onSearchChange
+            ? windowsLogsData
+            : windowsLogsData.filter((log) => {
+                const logMessage = `${log.id} ${new Date(log.created_at).toLocaleString()} ${log.outlet_id} ${log.app_version} ${log.exception} ${log.source} ${log.additional_info} ${log.log_level} ${log.log_code} ${log.outlet_name} ${log.message}`;
+                return logMessage.toLowerCase().includes(searchTerm.toLowerCase());
+            });
 
         const makeKey = (l) => `${l.outlet_id}||${l.message}||${l.exception}||${l.source}||${l.additional_info}`;
         const groupsMap = new Map();
@@ -37,7 +53,7 @@ const LogWindowsViewer = ({ windowsLogsData = [], loading, loadingMore = false, 
 
         groups.sort((a, b) => new Date(b.representativeTimestamp) - new Date(a.representativeTimestamp));
         setFilteredLogs(groups);
-    }, [windowsLogsData, searchTerm]);
+    }, [windowsLogsData, searchTerm, onSearchChange]);
 
     useEffect(() => {
         if (onlyUpdateConfirm || !onLoadMore || !hasMore) return undefined;
@@ -160,25 +176,30 @@ const LogWindowsViewer = ({ windowsLogsData = [], loading, loadingMore = false, 
         );
     }
 
-    const clearSearch = () => setSearchTerm('');
+    const clearSearch = () => {
+        setSearchTerm('');
+        if (onSearchChange) onSearchChange('');
+    };
 
     return (
         <section className="windows-log-viewer" aria-labelledby="windows-log-list-title">
             <div className="windows-log-viewer__header">
-                <div>
-                    <span className="windows-log-viewer__eyebrow"><i className="bi bi-list-nested"></i> Event stream</span>
-                    <h2 id="windows-log-list-title">Windows Client Logs</h2>
+                <div className="windows-log-search" style={{ margin: 0, flex: '1 1 280px' }}>
+                    <i className="bi bi-search" aria-hidden="true"></i>
+                    <label className="visually-hidden" htmlFor="windows-log-search-input">Search logs</label>
+                    <input
+                        id="windows-log-search-input"
+                        type="search"
+                        placeholder="Search outlet, code, source, exception, or message…"
+                        value={searchTerm}
+                        onChange={(e) => setSearchTerm(e.target.value)}
+                    />
+                    {searchTerm && <button type="button" onClick={clearSearch} aria-label="Clear search"><i className="bi bi-x-lg"></i></button>}
                 </div>
                 <div className="windows-summary-cards" aria-label="Log summary">
                     <div className="windows-summary-card"><span>Groups</span><strong>{filteredLogs.length}</strong></div>
-                    <div className="windows-summary-card"><span>Logs</span><strong>{windowsLogsData.length}</strong></div>
+                    <div className="windows-summary-card"><span>Loaded</span><strong>{windowsLogsData.length}</strong></div>
                 </div>
-            </div>
-            <div className="windows-log-search">
-                <i className="bi bi-search" aria-hidden="true"></i>
-                <label className="visually-hidden" htmlFor="windows-log-search-input">Search logs</label>
-                <input id="windows-log-search-input" type="search" placeholder="Search outlet, source, exception, or message" value={searchTerm} onChange={(e) => setSearchTerm(e.target.value)} />
-                {searchTerm && <button type="button" onClick={clearSearch} aria-label="Clear search"><i className="bi bi-x-lg"></i></button>}
             </div>
             <div ref={logContainerRef} className="windows-log-list" aria-live="polite">
                 {error ? (
@@ -189,7 +210,7 @@ const LogWindowsViewer = ({ windowsLogsData = [], loading, loadingMore = false, 
                     <>
                         {filteredLogs.map((group, idx) => {
                             const rep = group.representative || {};
-                            return <LogEntry key={`${group._groupKey || idx}`} timestamp={new Date(group.representativeTimestamp || rep.created_at).toLocaleString()} outlet_id={rep.outlet_id} outletName={rep.outlet_name} level={rep.log_level} message={rep.message} logCode={rep.log_code} exception={rep.exception} source={rep.source} additionalInfo={rep.additional_info} visibleFields={visibleFields} mergedCount={group.mergedCount || 1} mergedItems={group.mergedItems || [rep]} />;
+                            return <LogEntry key={`${group._groupKey || idx}`} timestamp={new Date(group.representativeTimestamp || rep.created_at).toLocaleString()} outlet_id={rep.outlet_id} outletName={rep.outlet_name} appVersion={rep.app_version} level={rep.log_level} message={rep.message} logCode={rep.log_code} exception={rep.exception} source={rep.source} additionalInfo={rep.additional_info} visibleFields={visibleFields} mergedCount={group.mergedCount || 1} mergedItems={group.mergedItems || [rep]} />;
                         })}
                         <div data-log-load-more className="windows-state" style={{ minHeight: 72 }}>
                             {loadMoreError ? (

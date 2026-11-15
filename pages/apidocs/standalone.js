@@ -1,3 +1,5 @@
+import Link from 'next/link';
+
 const swaggerUrl = process.env.NEXT_PUBLIC_SWAGGER_URL || 'http://localhost:3001/api-docs';
 
 const endpointGroups = [
@@ -41,11 +43,11 @@ export default function ApiDocs() {
           <span className="reference-brand__text">Gaspol Log Viewer</span>
         </div>
         <nav className="reference-topnav" aria-label="Documentation sections">
-          <a className="reference-nav-item" href="/">API Logs</a>
-          <a className="reference-nav-item" href="/">PM2 Logs</a>
-          <a className="reference-nav-item" href="/">Windows Logs</a>
-          <a className="reference-nav-item" href="/">Complaints</a>
-          <a className="reference-nav-item is-active" href="/apiDocs" aria-current="page">API Docs</a>
+          <Link className="reference-nav-item" href="/">API Logs</Link>
+          <Link className="reference-nav-item" href="/pm2">PM2 Logs</Link>
+          <Link className="reference-nav-item" href="/windows">Windows Logs</Link>
+          <Link className="reference-nav-item" href="/complaint">Complaints</Link>
+          <Link className="reference-nav-item is-active" href="/apidocs" aria-current="page">API Docs</Link>
         </nav>
         <div className="reference-topbar__meta" aria-label="Documentation status">
           <span className="reference-version">v0.1.0-stable</span>

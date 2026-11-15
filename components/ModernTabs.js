@@ -1,4 +1,5 @@
 import React from 'react'
+import Link from 'next/link'
 
 const tabIcons = {
   api: 'bi-terminal',
@@ -6,6 +7,31 @@ const tabIcons = {
   windows: 'bi-pc-display-horizontal',
   complaints: 'bi-exclamation-diamond',
   docs: 'bi-menu-button-wide',
+}
+
+function TabTrigger({ tab, isActive, className, children, onChange }) {
+  if (tab.href) {
+    return (
+      <Link
+        href={tab.href}
+        className={className}
+        aria-current={isActive ? 'page' : undefined}
+      >
+        {children}
+      </Link>
+    )
+  }
+
+  return (
+    <button
+      type="button"
+      onClick={() => onChange?.(tab.key)}
+      className={className}
+      aria-current={isActive ? 'page' : undefined}
+    >
+      {children}
+    </button>
+  )
 }
 
 export default function ModernTabs({ tabs, active, onChange }) {
@@ -22,16 +48,16 @@ export default function ModernTabs({ tabs, active, onChange }) {
           {tabs.map((tab) => {
             const isActive = active === tab.key
             return (
-              <button
+              <TabTrigger
                 key={tab.key}
-                type="button"
-                onClick={() => onChange(tab.key)}
+                tab={tab}
+                isActive={isActive}
+                onChange={onChange}
                 className={`reference-nav-item${isActive ? ' is-active' : ''}`}
-                aria-current={isActive ? 'page' : undefined}
               >
                 <i className={`bi ${tabIcons[tab.key] || 'bi-circle'}`} aria-hidden="true"></i>
                 <span>{tab.label}</span>
-              </button>
+              </TabTrigger>
             )
           })}
         </nav>
@@ -51,15 +77,16 @@ export default function ModernTabs({ tabs, active, onChange }) {
             {tabs.map((tab) => {
               const isActive = active === tab.key
               return (
-                <button
+                <TabTrigger
                   key={tab.key}
-                  type="button"
-                  onClick={() => onChange(tab.key)}
+                  tab={tab}
+                  isActive={isActive}
+                  onChange={onChange}
                   className={`reference-sidebar-link${isActive ? ' is-active' : ''}`}
                 >
                   <i className={`bi ${tabIcons[tab.key] || 'bi-circle'}`} aria-hidden="true"></i>
                   <span>{tab.label}</span>
-                </button>
+                </TabTrigger>
               )
             })}
           </div>
@@ -83,16 +110,16 @@ export default function ModernTabs({ tabs, active, onChange }) {
         {tabs.map((tab) => {
           const isActive = active === tab.key
           return (
-            <button
+            <TabTrigger
               key={tab.key}
-              type="button"
-              onClick={() => onChange(tab.key)}
+              tab={tab}
+              isActive={isActive}
+              onChange={onChange}
               className={`reference-bottom-nav__item${isActive ? ' is-active' : ''}`}
-              aria-current={isActive ? 'page' : undefined}
             >
               <i className={`bi ${tabIcons[tab.key] || 'bi-circle'}`} aria-hidden="true"></i>
               <span>{tab.label.replace(' Report', '').replace(' Logs', '')}</span>
-            </button>
+            </TabTrigger>
           )
         })}
       </nav>

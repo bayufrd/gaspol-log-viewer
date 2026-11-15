@@ -251,6 +251,7 @@ select:focus {
 
 .reference-nav-item {
   appearance: none;
+  text-decoration: none;
   border: 0;
   border-bottom: 2px solid transparent;
   background: transparent;
@@ -302,6 +303,7 @@ select:focus {
 .reference-sidebar__heading strong { display: block; color: var(--primary-color); font-size: 16px; font-weight: 500; margin-top: 4px; }
 .reference-sidebar__links { display: flex; flex-direction: column; gap: 4px; }
 .reference-sidebar-link {
+  text-decoration: none;
   width: 100%;
   min-height: 40px;
   gap: 16px;
@@ -561,7 +563,7 @@ select:focus {
 .windows-log-search input::placeholder { color: var(--outline); }
 .windows-log-search button { display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; border: 0; border-radius: 4px; color: var(--muted); background: transparent; cursor: pointer; }
 .windows-log-search button:hover { color: var(--foreground); background: var(--surface-variant); }
-.windows-log-list { display: flex; flex: 1; flex-direction: column; gap: 0; min-height: 280px; max-height: calc(100vh - 440px); margin-top: 12px; padding: 0 16px 16px; overflow-y: auto; overflow-x: hidden; }
+.windows-log-list { display: flex; flex: 1; flex-direction: column; gap: 10px; min-height: 360px; max-height: calc(100vh - 340px); margin-top: 12px; padding: 4px 16px 16px; overflow-y: auto; overflow-x: hidden; }
 .windows-state { display: flex; flex: 1; min-height: 180px; flex-direction: column; align-items: center; justify-content: center; gap: 8px; padding: 24px; color: var(--muted); text-align: center; }
 .windows-state > i { margin-bottom: 4px; color: var(--primary-color); font-size: 24px; }
 .windows-state strong { color: var(--foreground); font-size: 14px; }
@@ -569,32 +571,33 @@ select:focus {
 .windows-state--error > i { color: var(--danger); }
 .windows-secondary-button { min-height: 34px; margin-top: 8px; padding: 0 12px; border: 1px solid var(--primary-color); border-radius: 4px; color: var(--primary-color); background: transparent; cursor: pointer; }
 
-.windows-log-entry { flex: 0 0 auto; border: 1px solid var(--border-color); border-left: 4px solid var(--log-tone); border-radius: 0; background: var(--surface-container-lowest); overflow: hidden; transition: background 0.2s ease, border-color 0.2s ease; }
-.windows-log-entry + .windows-log-entry { border-top: 0; }
-.windows-log-entry:hover { background: var(--surface-container-highest); }
-.windows-log-entry__header { display: flex; align-items: flex-start; justify-content: space-between; gap: 14px; padding: 12px 14px 10px; border-bottom: 1px solid rgba(62, 72, 79, 0.62); }
-.windows-log-entry__identity { display: flex; min-width: 0; gap: 10px; }
-.windows-log-entry__icon { display: inline-flex; flex: 0 0 28px; align-items: center; justify-content: center; width: 28px; height: 28px; border-radius: 4px; color: var(--log-tone); background: var(--surface-container); }
-.windows-log-entry__identity-copy { min-width: 0; }
+.windows-log-entry { flex: 0 0 auto; border: 1px solid var(--border-color); border-left: 3px solid var(--log-tone); border-radius: 10px; background: var(--surface-container-lowest); overflow: hidden; transition: background 0.15s ease, border-color 0.15s ease; }
+.windows-log-entry:hover { background: var(--surface-container); }
+.windows-log-entry__header { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding: 10px 14px; border-bottom: 1px solid rgba(62, 72, 79, 0.5); }
+.windows-log-entry__identity { display: flex; min-width: 0; flex: 1 1 260px; align-items: center; gap: 10px; }
+.windows-log-entry__identity-copy { min-width: 0; width: 100%; }
 .windows-log-entry__badges,
 .windows-log-entry__actions,
-.windows-log-entry__metadata { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
-.windows-level-badge { padding: 3px 7px; border: 1px solid var(--log-border); border-radius: 4px; color: var(--log-tone); background: rgba(10, 15, 18, 0.7); font-size: 9px; font-weight: 800; letter-spacing: 0.1em; }
-.windows-log-entry__outlet { display: inline-block; margin-top: 7px; color: var(--foreground); font-size: 13px; font-weight: 700; }
+.windows-log-entry__metadata { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.windows-level-badge { display: inline-flex; align-items: center; gap: 5px; padding: 3px 8px; border: 1px solid var(--log-border); border-radius: 6px; color: var(--log-tone); background: var(--log-bg, rgba(10, 15, 18, 0.7)); font-size: 10px; font-weight: 800; letter-spacing: 0.08em; }
+.windows-log-entry__outlet { color: var(--foreground); font-size: 13.5px; font-weight: 700; }
 .windows-log-entry__outlet-id,
-.windows-log-entry__timestamp { display: inline-block; margin-left: 8px; color: var(--outline); font-family: 'JetBrains Mono', GeistMono, 'Courier New', monospace; font-size: 11px; }
-.windows-log-entry__timestamp { display: block; margin: 4px 0 0; }
+.windows-log-entry__code,
+.windows-log-entry__timestamp { color: var(--outline); font-family: 'JetBrains Mono', GeistMono, 'Courier New', monospace; font-size: 11px; }
+.windows-log-entry__code { padding: 2px 7px; border: 1px solid var(--border-color); border-radius: 6px; background: var(--surface-container); color: var(--muted); }
+.windows-log-entry__merged-pill { padding: 2px 8px; border: 1px solid rgba(56, 189, 248, 0.3); border-radius: 999px; background: rgba(56, 189, 248, 0.08); color: #7dd3fc; font-size: 11px; font-weight: 700; }
+.windows-log-entry__timestamp { display: inline-flex; align-items: center; gap: 5px; margin-right: 4px; }
 .windows-log-entry__timestamp i { color: var(--outline); }
-.windows-log-entry__actions button { min-height: 30px; padding: 5px 8px; border-radius: 4px; font-size: 10px; }
-.windows-log-entry__body { padding: 12px 14px 14px; }
-.windows-log-entry__message { margin: 0; color: var(--foreground); font-family: 'JetBrains Mono', GeistMono, 'Courier New', monospace; font-size: 12px; line-height: 1.65; overflow-wrap: anywhere; white-space: pre-wrap; }
-.windows-log-entry__metadata { margin-top: 9px; color: var(--muted); font-family: 'JetBrains Mono', GeistMono, 'Courier New', monospace; font-size: 11px; line-height: 1.55; overflow-wrap: anywhere; }
-.windows-log-entry__metadata span { max-width: 100%; }
-.windows-log-entry__metadata b { color: var(--outline); font-family: Geist, Inter, 'Segoe UI', sans-serif; font-size: 10px; font-weight: 700; text-transform: uppercase; }
+.windows-log-entry__actions button { min-height: 28px; padding: 4px 10px; border-radius: 6px; font-size: 11px; }
+.windows-log-entry__body { padding: 12px 14px; }
+.windows-log-entry__message { margin: 0; padding: 10px 12px; border-radius: 8px; border: 1px solid rgba(148, 163, 184, 0.1); background: rgba(2, 6, 23, 0.4); color: var(--foreground); font-family: 'JetBrains Mono', GeistMono, 'Courier New', monospace; font-size: 12px; line-height: 1.6; overflow-wrap: anywhere; white-space: pre-wrap; }
+.windows-log-entry__metadata { margin-top: 10px; color: var(--muted); font-family: 'JetBrains Mono', GeistMono, 'Courier New', monospace; font-size: 11px; line-height: 1.55; overflow-wrap: anywhere; }
+.windows-log-entry__metadata span { max-width: 100%; padding: 3px 8px; border-radius: 6px; background: var(--surface-container); border: 1px solid rgba(148, 163, 184, 0.12); }
+.windows-log-entry__metadata b { color: var(--outline); font-family: Geist, Inter, 'Segoe UI', sans-serif; font-size: 10px; font-weight: 700; text-transform: uppercase; margin-right: 4px; }
 
 .reference-subtabs { width: 100%; display: flex; flex-direction: column; gap: 16px; }
 .reference-subtabs__nav { display: flex; gap: 8px; overflow-x: auto; border-bottom: 1px solid var(--border-color); }
-.reference-subtab { flex: none; display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 12px; border: 0; border-bottom: 2px solid transparent; background: transparent; color: var(--muted); cursor: pointer; }
+.reference-subtab { text-decoration: none; flex: none; display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 12px; border: 0; border-bottom: 2px solid transparent; background: transparent; color: var(--muted); cursor: pointer; }
 .reference-subtab:hover,
 .reference-subtab.is-active { color: var(--primary-color); }
 .reference-subtab.is-active { border-bottom-color: var(--primary-color); font-weight: 700; }
@@ -861,6 +864,7 @@ code,
     border-top: 1px solid var(--border-color);
   }
   .reference-bottom-nav__item {
+    text-decoration: none;
     flex: 1;
     min-width: 0;
     height: 100%;

@@ -5,6 +5,7 @@ const LogWindowsEntry = ({
     timestamp,
     outlet_id,
     outletName,
+    appVersion,
     level,
     message,
     logCode,
@@ -17,39 +18,41 @@ const LogWindowsEntry = ({
 }) => {
     const [expanded, setExpanded] = useState(false);
 
+    const normalizedLevel = String(level || '').toLowerCase();
     const levelColors = {
         error: {
             color: '#fca5a5',
-            border: 'rgba(239, 68, 68, 0.26)',
-            glow: 'rgba(239, 68, 68, 0.12)',
+            border: 'rgba(239, 68, 68, 0.35)',
+            bg: 'rgba(239, 68, 68, 0.1)',
             icon: 'bi-x-octagon-fill',
         },
         warn: {
             color: '#fcd34d',
-            border: 'rgba(245, 158, 11, 0.26)',
-            glow: 'rgba(245, 158, 11, 0.12)',
+            border: 'rgba(245, 158, 11, 0.35)',
+            bg: 'rgba(245, 158, 11, 0.1)',
             icon: 'bi-exclamation-diamond-fill',
         },
         info: {
             color: '#86efac',
-            border: 'rgba(34, 197, 94, 0.24)',
-            glow: 'rgba(34, 197, 94, 0.12)',
+            border: 'rgba(34, 197, 94, 0.3)',
+            bg: 'rgba(34, 197, 94, 0.08)',
             icon: 'bi-check-circle-fill',
         },
         debug: {
             color: '#7dd3fc',
-            border: 'rgba(56, 189, 248, 0.24)',
-            glow: 'rgba(56, 189, 248, 0.12)',
+            border: 'rgba(56, 189, 248, 0.3)',
+            bg: 'rgba(56, 189, 248, 0.08)',
             icon: 'bi-terminal-fill',
         },
     };
 
-    const tone = levelColors[level] || levelColors.debug;
+    const tone = levelColors[normalizedLevel] || levelColors.debug;
 
     const handleCopy = async () => {
         const logText = [
             visibleFields?.log_level ? `${String(level || '').toUpperCase()} [${logCode || '-'}]` : null,
             visibleFields?.outlet_id ? `Outlet ID: ${outlet_id} (${outletName || '-'})` : null,
+            visibleFields?.app_version && appVersion ? `App Version: v${appVersion}` : null,
             visibleFields?.message ? `Message: ${message || '-'}` : null,
             visibleFields?.exception ? `Exception: ${exception || '-'}` : null,
             visibleFields?.source ? `Source: ${source || '-'}` : null,
@@ -64,46 +67,55 @@ const LogWindowsEntry = ({
     };
 
     return (
-        <article className="windows-log-entry" style={{ '--log-tone': tone.color, '--log-border': tone.border }}>
+        <article className="windows-log-entry" style={{ '--log-tone': tone.color, '--log-border': tone.border, '--log-bg': tone.bg }}>
             <div className="windows-log-entry__header">
                 <div className="windows-log-entry__identity">
-                    <span className="windows-log-entry__icon"><i className={`bi ${tone.icon}`}></i></span>
                     <div className="windows-log-entry__identity-copy">
                         <div className="windows-log-entry__badges">
                             {visibleFields?.log_level && (
                                 <span className="windows-level-badge">
+                                    <i className={`bi ${tone.icon}`} aria-hidden="true"></i>
                                     {String(level || 'info').toUpperCase()}
                                 </span>
                             )}
+                            <span className="windows-log-entry__outlet">{outletName || `Outlet ${outlet_id || '-'}`}</span>
+                            {visibleFields?.outlet_id && <span className="windows-log-entry__outlet-id">#{outlet_id || '-'}</span>}
+                            {visibleFields?.app_version && appVersion && (
+                                <span className="windows-log-entry__code" style={{ color: '#7dd3fc', borderColor: 'rgba(56, 189, 248, 0.28)' }}>
+                                    v{appVersion}
+                                </span>
+                            )}
                             {logCode && (
-                                <span className="chip-button" style={{ cursor: 'default', padding: '7px 10px' }}>
+                                <span className="windows-log-entry__code">
                                     #{logCode}
                                 </span>
                             )}
                             {mergedCount > 1 && (
-                                <span className="chip-button is-active" style={{ cursor: 'default', padding: '7px 10px' }}>
+                                <span className="windows-log-entry__merged-pill">
                                     {mergedCount} merged
                                 </span>
                             )}
                         </div>
-                        <div className="windows-log-entry__outlet">{outletName || `Outlet ${outlet_id || '-'}`}</div>
-                        {visibleFields?.outlet_id && <div className="windows-log-entry__outlet-id">ID {outlet_id || '-'}</div>}
-                        {visibleFields?.created_at && <div className="windows-log-entry__timestamp"><i className="bi bi-clock"></i> {timestamp}</div>}
                     </div>
                 </div>
 
                 <div className="windows-log-entry__actions">
+                    {visibleFields?.created_at && (
+                        <span className="windows-log-entry__timestamp">
+                            <i className="bi bi-clock" aria-hidden="true"></i> {timestamp}
+                        </span>
+                    )}
                     {mergedCount > 1 && (
                         <button
                             className="btn btn-outline-light btn-sm"
                             onClick={() => setExpanded((v) => !v)}
                             aria-label={expanded ? 'Hide merged items' : 'Show merged items'}
                         >
-                            {expanded ? 'Hide merged logs' : 'Show merged logs'}
+                            {expanded ? 'Hide merged' : `Show ${mergedCount}`}
                         </button>
                     )}
                     <button className="btn btn-outline-light btn-sm" onClick={handleCopy}>
-                        Copy
+                        <i className="bi bi-clipboard me-1" aria-hidden="true"></i>Copy
                     </button>
                 </div>
             </div>
