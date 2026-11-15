@@ -96,17 +96,6 @@ function WindowsSubTabs({ initialSubTab = 'client', summaryData, fetchLogsByOutl
                     href: '/windows/update',
                     content: (
                         <div style={{ width: '100%', minHeight: '30vh', display: 'flex', flexDirection: 'column', overflow: 'hidden', gap: 16 }}>
-                            <div className="toolbar-card" style={{ marginBottom: 0 }}>
-                                <div>
-                                    <div className="section-heading__eyebrow">
-                                        <i className="bi bi-arrow-repeat"></i>
-                                        Update Sync Status
-                                    </div>
-                                    <p style={{ margin: '10px 0 0', color: '#94a3b8' }}>
-                                        Monitor version rollout status for each Windows client outlet.
-                                    </p>
-                                </div>
-                            </div>
                             <div style={{ flex: 1, minHeight: 0, maxHeight: '100%', overflowY: 'auto', display: 'flex', flexDirection: 'column' }}>
                                 <LogWindowsViewer
                                     windowsLogsData={[]}

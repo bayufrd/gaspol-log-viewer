@@ -1,13 +1,18 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import LogEntry from './LogWindowsEntry';
+import UpdateConfirmCard, { compareVersions } from './UpdateConfirmCard';
 
 const SEARCH_DEBOUNCE_MS = 350;
+const REMOTE_VERSION_URL = 'https://gaspollmanagementcenter.com/server/version.txt';
 
 const LogWindowsViewer = ({ windowsLogsData = [], loading, loadingMore = false, hasMore = false, paginationSupported = true, onLoadMore, loadMoreError = '', onRetryLoadMore, visibleFields, onlyUpdateConfirm = false, error = '', searchTerm: controlledSearchTerm = '', onSearchChange }) => {
     const [searchTerm, setSearchTerm] = useState(controlledSearchTerm);
     const [filteredLogs, setFilteredLogs] = useState([]);
     const [updateConfirmData, setUpdateConfirmData] = useState([]);
     const [remoteVersion, setRemoteVersion] = useState(null);
+    const [updateStatusFilter, setUpdateStatusFilter] = useState('all');
+    const [updateSearch, setUpdateSearch] = useState('');
+    const [refreshingUpdate, setRefreshingUpdate] = useState(false);
     const logContainerRef = useRef(null);
 
     useEffect(() => {
@@ -84,30 +89,181 @@ const LogWindowsViewer = ({ windowsLogsData = [], loading, loadingMore = false, 
         fetchUpdateConfirmData();
     }, [fetchUpdateConfirmData]);
 
-    useEffect(() => {
-        const fetchRemoteVersion = async () => {
-            try {
-                const response = await fetch('/api/version-proxy');
-                if (!response.ok) throw new Error('Failed to fetch remote version');
-                const text = await response.text();
-                setRemoteVersion(text.trim());
-            } catch (error) {
-                console.error('Error fetching remote version:', error);
-                setRemoteVersion(null);
-            }
-        };
-        fetchRemoteVersion();
+    const fetchRemoteVersion = useCallback(async () => {
+        try {
+            const response = await fetch('/api/version-proxy');
+            if (!response.ok) throw new Error('Failed to fetch remote version');
+            const text = await response.text();
+            setRemoteVersion(text.trim() || null);
+        } catch (err) {
+            console.error('Error fetching remote version:', err);
+            setRemoteVersion(null);
+        }
     }, []);
 
-    if (onlyUpdateConfirm) {
-        const UpdateConfirmCard = require('./UpdateConfirmCard').default;
-        const sortedData = [...updateConfirmData].sort((a, b) => Number(a.outlet_id) - Number(b.outlet_id));
+    useEffect(() => {
+        fetchRemoteVersion();
+    }, [fetchRemoteVersion]);
 
-        if (!remoteVersion) {
-            return (
-                <div className="viewer-panel" style={{ flex: 1, minHeight: 0, height: '100%' }}>
+    const handleRefreshUpdateConfirm = useCallback(async () => {
+        setRefreshingUpdate(true);
+        try {
+            await Promise.all([fetchUpdateConfirmData(), fetchRemoteVersion()]);
+        } finally {
+            setRefreshingUpdate(false);
+        }
+    }, [fetchUpdateConfirmData, fetchRemoteVersion]);
+
+    if (onlyUpdateConfirm) {
+        const sortedData = [...updateConfirmData].sort((a, b) => Number(a.outlet_id) - Number(b.outlet_id));
+        const getCurrentVersion = (row) => String(row?.version || '').split(' UpdaterVer:')[0].trim();
+        const isRowUpdated = (row) => Boolean(remoteVersion && compareVersions(getCurrentVersion(row), remoteVersion));
+        const hasRollback = (row) => Boolean(row?.latest_rollback && (row.latest_rollback.from_version || row.latest_rollback.to_version));
+
+        const updatedCount = remoteVersion ? sortedData.filter(isRowUpdated).length : 0;
+        const needsSyncCount = remoteVersion ? sortedData.length - updatedCount : 0;
+        const rolledBackCount = sortedData.filter(hasRollback).length;
+
+        const query = updateSearch.trim().toLowerCase();
+        const filteredUpdateRows = sortedData.filter((row) => {
+            if (updateStatusFilter === 'updated' && !isRowUpdated(row)) return false;
+            if (updateStatusFilter === 'needs_sync' && isRowUpdated(row)) return false;
+            if (updateStatusFilter === 'rolled_back' && !hasRollback(row)) return false;
+            if (!query) return true;
+            const rb = row.latest_rollback;
+            const hay = `${row.outlet_id || ''} ${row.outlet_name || ''} ${row.version || ''} ${rb?.from_version || ''} ${rb?.to_version || ''}`.toLowerCase();
+            return hay.includes(query);
+        });
+
+        return (
+            <div className="viewer-panel" style={{ flex: 1, minHeight: 0, height: '100%', display: 'flex', flexDirection: 'column', gap: 16 }}>
+                <div
+                    style={{
+                        display: 'flex',
+                        flexWrap: 'wrap',
+                        justifyContent: 'space-between',
+                        alignItems: 'flex-start',
+                        gap: 14,
+                        paddingBottom: 14,
+                        borderBottom: '1px solid rgba(148, 163, 184, 0.14)',
+                    }}
+                >
+                    <div style={{ minWidth: 240, flex: '1 1 320px' }}>
+                        <div className="section-heading__eyebrow">
+                            <i className="bi bi-arrow-repeat"></i>
+                            Update Sync Status
+                        </div>
+                        <p className="section-heading__description" style={{ marginTop: 8, marginBottom: 0 }}>
+                            Monitor version rollout status for each Windows client outlet.
+                        </p>
+                    </div>
+
+                    <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 10 }}>
+                        <div
+                            style={{
+                                display: 'inline-flex',
+                                alignItems: 'center',
+                                gap: 10,
+                                padding: '8px 12px',
+                                borderRadius: 10,
+                                background: 'rgba(2, 6, 23, 0.5)',
+                                border: '1px solid rgba(56, 189, 248, 0.25)',
+                            }}
+                        >
+                            <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+                                <span style={{ fontSize: 10, textTransform: 'uppercase', letterSpacing: '0.06em', color: '#94a3b8' }}>
+                                    Actual Server Version
+                                </span>
+                                <a
+                                    href={REMOTE_VERSION_URL}
+                                    target="_blank"
+                                    rel="noreferrer"
+                                    style={{ fontSize: 11, color: '#64748b', textDecoration: 'none' }}
+                                >
+                                    version.txt
+                                </a>
+                            </div>
+                            <span
+                                style={{
+                                    fontFamily: 'ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace',
+                                    fontSize: 14,
+                                    fontWeight: 700,
+                                    color: remoteVersion ? '#38bdf8' : '#94a3b8',
+                                    padding: '3px 8px',
+                                    borderRadius: 6,
+                                    background: 'rgba(56, 189, 248, 0.1)',
+                                }}
+                            >
+                                {remoteVersion ? `v${remoteVersion}` : 'Checking...'}
+                            </span>
+                        </div>
+
+                        <button
+                            type="button"
+                            className="chip-button"
+                            onClick={handleRefreshUpdateConfirm}
+                            disabled={refreshingUpdate}
+                            style={{ height: 38 }}
+                        >
+                            <i className="bi bi-arrow-clockwise"></i>
+                            {refreshingUpdate ? 'Refreshing...' : 'Refresh'}
+                        </button>
+                    </div>
+                </div>
+
+                <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
+                    <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8 }}>
+                        <button
+                            type="button"
+                            className={`chip-button ${updateStatusFilter === 'all' ? 'is-active' : ''}`}
+                            onClick={() => setUpdateStatusFilter('all')}
+                        >
+                            All ({sortedData.length})
+                        </button>
+                        <button
+                            type="button"
+                            className={`chip-button ${updateStatusFilter === 'updated' ? 'is-active' : ''}`}
+                            onClick={() => setUpdateStatusFilter('updated')}
+                        >
+                            Updated ({updatedCount})
+                        </button>
+                        <button
+                            type="button"
+                            className={`chip-button ${updateStatusFilter === 'needs_sync' ? 'is-active' : ''}`}
+                            onClick={() => setUpdateStatusFilter('needs_sync')}
+                        >
+                            Needs sync ({needsSyncCount})
+                        </button>
+                        <button
+                            type="button"
+                            className={`chip-button ${updateStatusFilter === 'rolled_back' ? 'is-active' : ''}`}
+                            onClick={() => setUpdateStatusFilter('rolled_back')}
+                        >
+                            Rolled back ({rolledBackCount})
+                        </button>
+                    </div>
+
+                    <div style={{ position: 'relative', minWidth: 220, flex: '0 1 280px' }}>
+                        <input
+                            type="text"
+                            className="form-control form-control-sm"
+                            placeholder="Filter outlet or version..."
+                            value={updateSearch}
+                            onChange={(e) => setUpdateSearch(e.target.value)}
+                            style={{
+                                background: 'rgba(2, 6, 23, 0.5)',
+                                borderColor: 'rgba(148, 163, 184, 0.2)',
+                                color: '#f8fafc',
+                                borderRadius: 10,
+                                padding: '7px 12px',
+                            }}
+                        />
+                    </div>
+                </div>
+
+                {!remoteVersion ? (
                     <div
-                        className="alert text-info text-center rounded shadow-sm"
+                        className="alert text-info text-center rounded"
                         style={{
                             fontSize: 13,
                             padding: 14,
@@ -116,31 +272,9 @@ const LogWindowsViewer = ({ windowsLogsData = [], loading, loadingMore = false, 
                             borderColor: 'rgba(56, 189, 248, 0.22)',
                         }}
                     >
-                        Mengambil versi terbaru dari server...
+                        Mengambil versi terbaru dari {REMOTE_VERSION_URL}...
                     </div>
-                </div>
-            );
-        }
-
-        return (
-            <div className="viewer-panel" style={{ flex: 1, minHeight: 0, height: '100%' }}>
-                <div className="section-heading" style={{ marginBottom: 16 }}>
-                    <div>
-                        <div className="section-heading__eyebrow">
-                            <i className="bi bi-cloud-arrow-down-fill"></i>
-                            Update Confirmation
-                        </div>
-                        <p className="section-heading__description" style={{ marginTop: 10 }}>
-                            Compare installed versions across outlets against the latest remote release.
-                        </p>
-                    </div>
-                    <div className="chip-button is-active" style={{ cursor: 'default' }}>
-                        <i className="bi bi-diagram-3"></i>
-                        {sortedData.length} outlets
-                    </div>
-                </div>
-
-                {sortedData.length > 0 ? (
+                ) : filteredUpdateRows.length > 0 ? (
                     <div
                         className="viewer-scroll"
                         style={{
@@ -154,13 +288,13 @@ const LogWindowsViewer = ({ windowsLogsData = [], loading, loadingMore = false, 
                             paddingRight: 4,
                         }}
                     >
-                        {sortedData.map((update) => (
+                        {filteredUpdateRows.map((update) => (
                             <UpdateConfirmCard key={update.outlet_id} update={update} remoteVersion={remoteVersion} />
                         ))}
                     </div>
                 ) : (
                     <div
-                        className="alert text-info text-center rounded shadow-sm"
+                        className="alert text-info text-center rounded"
                         style={{
                             fontSize: 13,
                             padding: 14,
@@ -169,7 +303,7 @@ const LogWindowsViewer = ({ windowsLogsData = [], loading, loadingMore = false, 
                             borderColor: 'rgba(56, 189, 248, 0.22)',
                         }}
                     >
-                        Tidak ada data update yang tersedia
+                        Tidak ada data update yang sesuai filter.
                     </div>
                 )}
             </div>
