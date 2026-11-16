@@ -120,7 +120,7 @@ export default function UpdateConfirmCard({ update, remoteVersion }) {
         </div>
 
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
-          <span style={{ fontSize: 12, color: '#94a3b8' }}>Server (version.txt)</span>
+          <span style={{ fontSize: 12, color: '#94a3b8' }}>Latest Release</span>
           <span
             style={{
               fontFamily: 'ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace',

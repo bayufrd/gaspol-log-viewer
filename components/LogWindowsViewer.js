@@ -10,6 +10,8 @@ const LogWindowsViewer = ({ windowsLogsData = [], loading, loadingMore = false, 
     const [filteredLogs, setFilteredLogs] = useState([]);
     const [updateConfirmData, setUpdateConfirmData] = useState([]);
     const [remoteVersion, setRemoteVersion] = useState(null);
+    const [releasesList, setReleasesList] = useState([]);
+    const [showReleasesPanel, setShowReleasesPanel] = useState(false);
     const [updateStatusFilter, setUpdateStatusFilter] = useState('all');
     const [updateSearch, setUpdateSearch] = useState('');
     const [refreshingUpdate, setRefreshingUpdate] = useState(false);
@@ -91,6 +93,21 @@ const LogWindowsViewer = ({ windowsLogsData = [], loading, loadingMore = false, 
 
     const fetchRemoteVersion = useCallback(async () => {
         try {
+            const baseUri = process.env.NEXT_PUBLIC_API_URL;
+            if (baseUri) {
+                const relRes = await fetch(`${baseUri}/app-releases`);
+                if (relRes.ok) {
+                    const relData = await relRes.json();
+                    const versions = Array.isArray(relData?.versions) ? relData.versions : [];
+                    setReleasesList(versions);
+                    const latestVer = relData?.latest?.version || versions[0]?.version || null;
+                    if (latestVer) {
+                        setRemoteVersion(String(latestVer).trim());
+                        return;
+                    }
+                }
+            }
+
             const response = await fetch('/api/version-proxy');
             if (!response.ok) throw new Error('Failed to fetch remote version');
             const text = await response.text();
@@ -198,6 +215,18 @@ const LogWindowsViewer = ({ windowsLogsData = [], loading, loadingMore = false, 
                             </span>
                         </div>
 
+                        {releasesList.length > 0 && (
+                            <button
+                                type="button"
+                                className={`chip-button ${showReleasesPanel ? 'is-active' : ''}`}
+                                onClick={() => setShowReleasesPanel((prev) => !prev)}
+                                style={{ height: 38 }}
+                            >
+                                <i className="bi bi-tags"></i>
+                                Releases ({releasesList.length})
+                            </button>
+                        )}
+
                         <button
                             type="button"
                             className="chip-button"
@@ -210,6 +239,63 @@ const LogWindowsViewer = ({ windowsLogsData = [], loading, loadingMore = false, 
                         </button>
                     </div>
                 </div>
+
+                {showReleasesPanel && releasesList.length > 0 && (
+                    <div
+                        className="viewer-scroll"
+                        style={{
+                            maxHeight: 260,
+                            overflow: 'auto',
+                            padding: 12,
+                            borderRadius: 12,
+                            border: '1px solid rgba(56, 189, 248, 0.25)',
+                            background: 'rgba(15, 23, 42, 0.9)',
+                            display: 'grid',
+                            gap: 8,
+                        }}
+                    >
+                        {releasesList.map((rel, idx) => (
+                            <div
+                                key={rel.version}
+                                style={{
+                                    padding: '10px 12px',
+                                    borderRadius: 10,
+                                    border: `1px solid ${rel.rollback_allowed === false ? 'rgba(239, 68, 68, 0.35)' : 'rgba(148, 163, 184, 0.16)'}`,
+                                    background: 'rgba(2, 6, 23, 0.45)',
+                                    display: 'grid',
+                                    gap: 4,
+                                }}
+                            >
+                                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap' }}>
+                                    <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                                        <span style={{ fontFamily: 'ui-monospace, monospace', fontWeight: 700, color: '#f8fafc', fontSize: 13 }}>
+                                            v{rel.version}
+                                        </span>
+                                        {idx === 0 && (
+                                            <span style={{ fontSize: 11, padding: '1px 7px', borderRadius: 999, background: 'rgba(34, 197, 94, 0.15)', color: '#86efac', border: '1px solid rgba(34, 197, 94, 0.3)' }}>
+                                                Latest
+                                            </span>
+                                        )}
+                                        {rel.rollback_allowed === false && (
+                                            <span style={{ fontSize: 11, padding: '1px 7px', borderRadius: 999, background: 'rgba(239, 68, 68, 0.15)', color: '#fca5a5', border: '1px solid rgba(239, 68, 68, 0.35)' }}>
+                                                Not Supported (&lt; 1.3.0.0)
+                                            </span>
+                                        )}
+                                    </div>
+                                    <span style={{ fontSize: 11, color: '#94a3b8' }}>
+                                        {rel.released_at ? new Date(rel.released_at).toLocaleString('id-ID') : '-'}
+                                        {rel.size_bytes ? ` · ${(rel.size_bytes / (1024 * 1024)).toFixed(2)} MB` : ''}
+                                    </span>
+                                </div>
+                                {rel.changelog && (
+                                    <div style={{ fontSize: 12, color: '#cbd5e1', whiteSpace: 'pre-line', maxHeight: 72, overflow: 'auto' }}>
+                                        {rel.changelog}
+                                    </div>
+                                )}
+                            </div>
+                        ))}
+                    </div>
+                )}
 
                 <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
                     <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8 }}>
