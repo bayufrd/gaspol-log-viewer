@@ -3,13 +3,16 @@ import LogEntry from './LogWindowsEntry';
 import UpdateConfirmCard, { compareVersions } from './UpdateConfirmCard';
 
 const SEARCH_DEBOUNCE_MS = 350;
-const REMOTE_VERSION_URL = 'https://gaspollmanagementcenter.com/server/version.txt';
+const GITHUB_RELEASES_URL = 'https://github.com/bayufrd/updater-app-pos/releases';
 
 const LogWindowsViewer = ({ windowsLogsData = [], loading, loadingMore = false, hasMore = false, paginationSupported = true, onLoadMore, loadMoreError = '', onRetryLoadMore, visibleFields, onlyUpdateConfirm = false, error = '', searchTerm: controlledSearchTerm = '', onSearchChange }) => {
     const [searchTerm, setSearchTerm] = useState(controlledSearchTerm);
     const [filteredLogs, setFilteredLogs] = useState([]);
     const [updateConfirmData, setUpdateConfirmData] = useState([]);
     const [remoteVersion, setRemoteVersion] = useState(null);
+    const [latestRelease, setLatestRelease] = useState(null);
+    const [remoteVersionLoading, setRemoteVersionLoading] = useState(true);
+    const [remoteVersionError, setRemoteVersionError] = useState('');
     const [releasesList, setReleasesList] = useState([]);
     const [showReleasesPanel, setShowReleasesPanel] = useState(false);
     const [updateStatusFilter, setUpdateStatusFilter] = useState('all');
@@ -91,30 +94,36 @@ const LogWindowsViewer = ({ windowsLogsData = [], loading, loadingMore = false, 
         fetchUpdateConfirmData();
     }, [fetchUpdateConfirmData]);
 
-    const fetchRemoteVersion = useCallback(async () => {
+    const fetchRemoteVersion = useCallback(async (forceRefresh = false) => {
+        setRemoteVersionLoading(true);
+        setRemoteVersionError('');
         try {
             const baseUri = process.env.NEXT_PUBLIC_API_URL;
-            if (baseUri) {
-                const relRes = await fetch(`${baseUri}/app-releases`);
-                if (relRes.ok) {
-                    const relData = await relRes.json();
-                    const versions = Array.isArray(relData?.versions) ? relData.versions : [];
-                    setReleasesList(versions);
-                    const latestVer = relData?.latest?.version || versions[0]?.version || null;
-                    if (latestVer) {
-                        setRemoteVersion(String(latestVer).trim());
-                        return;
-                    }
-                }
+            if (!baseUri) {
+                throw new Error('NEXT_PUBLIC_API_URL is not configured');
             }
-
-            const response = await fetch('/api/version-proxy');
-            if (!response.ok) throw new Error('Failed to fetch remote version');
-            const text = await response.text();
-            setRemoteVersion(text.trim() || null);
+            const query = forceRefresh ? '?refresh=1' : '';
+            const relRes = await fetch(`${baseUri}/app-releases${query}`);
+            if (!relRes.ok) {
+                throw new Error(`Failed to fetch app releases (${relRes.status})`);
+            }
+            const relData = await relRes.json();
+            const versions = Array.isArray(relData?.versions) ? relData.versions : [];
+            setReleasesList(versions);
+            const latestObj = relData?.latest || versions[0] || null;
+            setLatestRelease(latestObj);
+            const latestVer = latestObj?.version || null;
+            setRemoteVersion(latestVer ? String(latestVer).trim() : null);
+            if (!latestVer) {
+                setRemoteVersionError('No published releases found on GitHub Releases');
+            }
         } catch (err) {
             console.error('Error fetching remote version:', err);
             setRemoteVersion(null);
+            setLatestRelease(null);
+            setRemoteVersionError(err?.message || 'Failed to fetch releases');
+        } finally {
+            setRemoteVersionLoading(false);
         }
     }, []);
 
@@ -125,7 +134,7 @@ const LogWindowsViewer = ({ windowsLogsData = [], loading, loadingMore = false, 
     const handleRefreshUpdateConfirm = useCallback(async () => {
         setRefreshingUpdate(true);
         try {
-            await Promise.all([fetchUpdateConfirmData(), fetchRemoteVersion()]);
+            await Promise.all([fetchUpdateConfirmData(), fetchRemoteVersion(true)]);
         } finally {
             setRefreshingUpdate(false);
         }
@@ -189,15 +198,15 @@ const LogWindowsViewer = ({ windowsLogsData = [], loading, loadingMore = false, 
                         >
                             <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
                                 <span style={{ fontSize: 10, textTransform: 'uppercase', letterSpacing: '0.06em', color: '#94a3b8' }}>
-                                    Actual Server Version
+                                    Latest Release
                                 </span>
                                 <a
-                                    href={REMOTE_VERSION_URL}
+                                    href={latestRelease?.html_url || GITHUB_RELEASES_URL}
                                     target="_blank"
                                     rel="noreferrer"
                                     style={{ fontSize: 11, color: '#64748b', textDecoration: 'none' }}
                                 >
-                                    version.txt
+                                    GitHub Releases
                                 </a>
                             </div>
                             <span
@@ -211,8 +220,23 @@ const LogWindowsViewer = ({ windowsLogsData = [], loading, loadingMore = false, 
                                     background: 'rgba(56, 189, 248, 0.1)',
                                 }}
                             >
-                                {remoteVersion ? `v${remoteVersion}` : 'Checking...'}
+                                {remoteVersion ? `v${remoteVersion}` : remoteVersionLoading ? 'Checking...' : 'Unavailable'}
                             </span>
+                            {latestRelease?.mandatory && (
+                                <span
+                                    style={{
+                                        fontSize: 10,
+                                        fontWeight: 600,
+                                        padding: '2px 7px',
+                                        borderRadius: 999,
+                                        background: 'rgba(245, 158, 11, 0.15)',
+                                        color: '#fcd34d',
+                                        border: '1px solid rgba(245, 158, 11, 0.35)',
+                                    }}
+                                >
+                                    Mandatory
+                                </span>
+                            )}
                         </div>
 
                         {releasesList.length > 0 && (
@@ -347,7 +371,7 @@ const LogWindowsViewer = ({ windowsLogsData = [], loading, loadingMore = false, 
                     </div>
                 </div>
 
-                {!remoteVersion ? (
+                {remoteVersionLoading && !remoteVersion ? (
                     <div
                         className="alert text-info text-center rounded"
                         style={{
@@ -358,39 +382,58 @@ const LogWindowsViewer = ({ windowsLogsData = [], loading, loadingMore = false, 
                             borderColor: 'rgba(56, 189, 248, 0.22)',
                         }}
                     >
-                        Mengambil versi terbaru dari {REMOTE_VERSION_URL}...
-                    </div>
-                ) : filteredUpdateRows.length > 0 ? (
-                    <div
-                        className="viewer-scroll"
-                        style={{
-                            display: 'grid',
-                            gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))',
-                            gap: 14,
-                            alignItems: 'stretch',
-                            width: '100%',
-                            maxHeight: '100%',
-                            overflow: 'auto',
-                            paddingRight: 4,
-                        }}
-                    >
-                        {filteredUpdateRows.map((update) => (
-                            <UpdateConfirmCard key={update.outlet_id} update={update} remoteVersion={remoteVersion} />
-                        ))}
+                        Mengambil versi terbaru dari GitHub Releases (gaspol-api)...
                     </div>
                 ) : (
-                    <div
-                        className="alert text-info text-center rounded"
-                        style={{
-                            fontSize: 13,
-                            padding: 14,
-                            marginBottom: 0,
-                            background: 'rgba(56, 189, 248, 0.08)',
-                            borderColor: 'rgba(56, 189, 248, 0.22)',
-                        }}
-                    >
-                        Tidak ada data update yang sesuai filter.
-                    </div>
+                    <>
+                        {remoteVersionError && (
+                            <div
+                                className="alert text-warning text-center rounded"
+                                style={{
+                                    fontSize: 13,
+                                    padding: 12,
+                                    marginBottom: 0,
+                                    background: 'rgba(245, 158, 11, 0.1)',
+                                    borderColor: 'rgba(245, 158, 11, 0.28)',
+                                    color: '#fcd34d',
+                                }}
+                            >
+                                Gagal mengambil versi terbaru dari gaspol-api: {remoteVersionError}
+                            </div>
+                        )}
+                        {filteredUpdateRows.length > 0 ? (
+                            <div
+                                className="viewer-scroll"
+                                style={{
+                                    display: 'grid',
+                                    gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))',
+                                    gap: 14,
+                                    alignItems: 'stretch',
+                                    width: '100%',
+                                    maxHeight: '100%',
+                                    overflow: 'auto',
+                                    paddingRight: 4,
+                                }}
+                            >
+                                {filteredUpdateRows.map((update) => (
+                                    <UpdateConfirmCard key={update.outlet_id} update={update} remoteVersion={remoteVersion} />
+                                ))}
+                            </div>
+                        ) : (
+                            <div
+                                className="alert text-info text-center rounded"
+                                style={{
+                                    fontSize: 13,
+                                    padding: 14,
+                                    marginBottom: 0,
+                                    background: 'rgba(56, 189, 248, 0.08)',
+                                    borderColor: 'rgba(56, 189, 248, 0.22)',
+                                }}
+                            >
+                                Tidak ada data update yang sesuai filter.
+                            </div>
+                        )}
+                    </>
                 )}
             </div>
         );

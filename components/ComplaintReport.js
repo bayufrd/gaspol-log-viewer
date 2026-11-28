@@ -220,26 +220,46 @@ const ComplaintReport = ({
     const [selectedPullOutletId, setSelectedPullOutletId] = useState('');
     const [pullReason, setPullReason] = useState('Remote diagnostic pull (Cek bug / miss harga)');
     const [pullRequests, setPullRequests] = useState([]);
+    const [masterOutlets, setMasterOutlets] = useState([]);
     const [pullSubmitting, setPullSubmitting] = useState(false);
     const [pullStatusMsg, setPullStatusMsg] = useState('');
 
+    const fetchMasterOutlets = React.useCallback(async () => {
+        try {
+            const baseUri = process.env.NEXT_PUBLIC_API_URL;
+            if (!baseUri) return;
+            const res = await fetch(`${baseUri}/outlet`, { cache: 'no-store' });
+            if (!res.ok) return;
+            const json = await res.json();
+            if (Array.isArray(json.data)) {
+                setMasterOutlets(json.data);
+            }
+        } catch (err) {
+            console.warn('Failed to fetch active outlets:', err);
+        }
+    }, []);
+
     const outletOptions = React.useMemo(() => {
         const map = new Map();
-        (outlets || []).forEach((item) => {
-            if (item && item.outlet_id) {
-                map.set(String(item.outlet_id), item.outlet_name || `Outlet ${item.outlet_id}`);
-            }
-        });
-        for (let id = 1; id <= 18; id++) {
-            const key = String(id);
-            if (!map.has(key)) {
-                map.set(key, `Outlet ${id}`);
-            }
+        if (masterOutlets.length > 0) {
+            masterOutlets.forEach((item) => {
+                const id = Number(item?.id);
+                if (Number.isInteger(id) && id > 0) {
+                    map.set(String(id), item.name || `Outlet ${id}`);
+                }
+            });
+        } else {
+            (outlets || []).forEach((item) => {
+                const id = Number(item?.outlet_id);
+                if (Number.isInteger(id) && id > 0) {
+                    map.set(String(id), item.outlet_name || `Outlet ${id}`);
+                }
+            });
         }
         return Array.from(map.entries())
             .map(([id, name]) => ({ outlet_id: Number(id), outlet_name: name }))
             .sort((a, b) => a.outlet_id - b.outlet_id);
-    }, [outlets]);
+    }, [masterOutlets, outlets]);
 
     const fetchPullRequests = React.useCallback(async () => {
         try {
@@ -257,8 +277,9 @@ const ComplaintReport = ({
     }, []);
 
     React.useEffect(() => {
+        fetchMasterOutlets();
         fetchPullRequests();
-    }, [fetchPullRequests]);
+    }, [fetchMasterOutlets, fetchPullRequests]);
 
     const handleTriggerRemotePull = async () => {
         if (!selectedPullOutletId) {
